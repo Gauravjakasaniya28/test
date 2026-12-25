@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Gallery</title>
+<meta name="claude:search" content="A dark photo gallery of product and campaign images in a masonry grid. Visitors tap a heart to like photos, see them in a separate Liked tab, open any photo full screen, and send their selection back as a link. Similar to a client proofing or photo selection gallery.">
+<script>window.GALLERY_URL = 'https://claude.ai/artifact/RvCBng2FGcgr8eroPq75q4';</script>
+<meta name="description" content="Photo gallery">
+<meta property="og:title" content="Photo Gallery">
+<meta property="og:description" content="Browse the photos and pick your favourites.">
+<style>
+  :root {
+    --bg: #0f0f10;
+    --panel: #18181b;
+    --line: #2a2a2f;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --heart: #ff3b5c;
+    --accent: #f4f4f5;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(15,15,16,.86); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar { max-width: 1600px; margin: 0 auto; padding: 14px 20px;
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0 8px 0 0; letter-spacing: -.01em; font-weight: 700; }
+  .tabs { display: flex; gap: 4px; background: var(--panel); padding: 4px; border-radius: 999px; border: 1px solid var(--line); }
+  .tab { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; color: var(--muted); font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .tab.active { background: var(--text); color: #111; }
+  .tab .n { font-variant-numeric: tabular-nums; opacity: .75; font-size: 12px; }
+  .tab[hidden] { display: none; }
+  .spacer { flex: 1; }
+  .search { background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 14px; color: var(--text); width: 220px; font-size: 14px; outline: none; }
+  .search:focus { border-color: #52525b; }
+  .btn { border: 1px solid var(--line); background: var(--panel); padding: 8px 14px; border-radius: 999px; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+  .btn:hover { border-color: #52525b; }
+  .btn.primary { background: var(--heart); border-color: var(--heart); color: #fff; }
+
+  .banner { max-width: 1600px; margin: 16px auto 0; padding: 0 20px; }
+  .banner div { background: #2a1219; border: 1px solid #5c1f2e; color: #ffd5dd; border-radius: var(--radius); padding: 12px 16px; font-size: 14px; display:flex; gap:12px; align-items:center; flex-wrap: wrap; }
+
+  main { max-width: 1600px; margin: 0 auto; padding: 20px; }
+  .grid { columns: 4 280px; column-gap: 16px; }
+  .card { break-inside: avoid; margin: 0 0 16px; position: relative; border-radius: var(--radius); overflow: hidden;
+    background: var(--panel); cursor: zoom-in; transform: translateZ(0); }
+  .card img { display: block; width: 100%; height: auto; transition: transform .5s ease, opacity .4s; opacity: 0; }
+  .card img.loaded { opacity: 1; }
+  .card:hover img { transform: scale(1.03); }
+  .card .cap { position: absolute; inset: auto 0 0 0; padding: 36px 14px 12px; font-size: 13px; line-height: 1.3;
+    background: linear-gradient(transparent, rgba(0,0,0,.75)); opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .card:hover .cap { opacity: 1; }
+  .card.liked { outline: 2px solid var(--heart); outline-offset: -2px; }
+
+  .heart { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.45); backdrop-filter: blur(6px); display: grid; place-items: center; transition: transform .15s; }
+  .heart:hover { transform: scale(1.1); }
+  .heart svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; }
+  .liked .heart svg, .heart.on svg { fill: var(--heart); stroke: var(--heart); }
+  .heart.pop { animation: pop .35s ease; }
+  @keyframes pop { 0%{transform:scale(1)} 40%{transform:scale(1.35)} 100%{transform:scale(1)} }
+
+  .empty { text-align: center; color: var(--muted); padding: 80px 20px; }
+  .empty svg { width: 48px; height: 48px; stroke: var(--muted); fill: none; stroke-width: 1.5; margin-bottom: 10px; }
+
+  /* Lightbox */
+  .lb { position: fixed; inset: 0; z-index: 50; background: #08080a; display: none; flex-direction: column; }
+  .lb.open { display: flex; }
+  .lb-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+  .lb-title { flex: 1; font-size: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-stage { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; min-height: 0; padding: 0 64px 20px; }
+  .lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; user-select: none; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--line); background: rgba(24,24,27,.8); font-size: 22px; display: grid; place-items: center; }
+  .nav.prev { left: 10px; } .nav.next { right: 10px; }
+  .lb .heart { position: static; width: auto; height: auto; border-radius: 999px; padding: 8px 16px; gap: 8px; display: inline-flex; align-items: center; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+  .lb .heart.on { background: var(--heart); border-color: var(--heart); }
+  .lb .heart.on svg { fill: #fff; stroke: #fff; }
+  .icon-btn { border: 1px solid var(--line); background: var(--panel); width: 40px; height: 40px; border-radius: 50%; font-size: 18px; }
+  .counter { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--text); color: #111;
+    padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: .25s; z-index: 60; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .banner .help { background: var(--panel); border-color: var(--line); color: var(--muted); }
+  .banner .help b { color: var(--text); }
+  .dlg { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.7); display: grid; place-items: center; padding: 16px; }
+  .dlg[hidden] { display: none; }
+  .dlg-box { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; width: min(520px, 100%); }
+  .dlg-box h2 { margin: 0 0 6px; font-size: 20px; }
+  .dlg-box p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .dlg-box textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 13px/1.4 ui-monospace, monospace; resize: none; word-break: break-all; }
+  .dlg-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+  a.btn { text-decoration: none; color: var(--text); }
+  .btn, .tab, .icon-btn { min-height: 40px; }
+  :focus-visible { outline: 2px solid var(--heart); outline-offset: 2px; }
+
+  @media (max-width: 640px) {
+    .search { width: 100%; order: 5; }
+    .grid { columns: 2 150px; column-gap: 10px; }
+    .card { margin-bottom: 10px; }
+    .card .cap { display: none; }
+    .lb-stage { padding: 0 8px 12px; }
+    .nav { display: none; }
+    h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Photo Gallery</h1>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-view="all">All <span class="n" id="nAll">0</span></button>
+      <button class="tab" data-view="liked">&#10084; Liked <span class="n" id="nLiked">0</span></button>
+      <button class="tab" data-view="shared" hidden>Shared picks <span class="n" id="nShared">0</span></button>
+    </div>
+    <div class="spacer"></div>
+    <input class="search" id="search" type="search" placeholder="Search photos...">
+    <button class="btn primary" id="shareBtn" title="Send the photos you liked">&#10084; Send my selection</button>
+  </div>
+</header>
+
+<div class="banner" id="help">
+  <div class="help">Tap the &#10084; on the photos you like. When you're done, press <b>Send my selection</b> and send the link back.</div>
+</div>
+
+<div class="banner" id="banner" hidden>
+  <div>
+    <span id="bannerText"></span>
+    <span class="spacer"></span>
+    <button class="btn" id="namesBtn">Copy file names</button>
+    <button class="btn" id="importBtn">Add these to my likes</button>
+  </div>
+</div>
+
+<div class="dlg" id="dlg" hidden>
+  <div class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h2 id="dlgTitle">Send your selection</h2>
+    <p id="dlgText"></p>
+    <textarea id="dlgLink" readonly rows="3"></textarea>
+    <div class="dlg-row">
+      <button class="btn primary" id="dlgCopy">Copy link</button>
+      <a class="btn" id="dlgWa" target="_blank" rel="noopener">Send on WhatsApp</a>
+      <span class="spacer"></span>
+      <button class="btn" id="dlgClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.4 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.6C12 6.1 13.4 5 15.4 5c3.4 0 5.5 3.4 4.1 6.7C19.5 16.4 12 21 12 21z"/></svg>
+    <div id="emptyText">No liked photos yet. Tap the heart on any photo.</div>
+  </div>
+</main>
+
+<div class="lb" id="lb" aria-hidden="true">
+  <div class="lb-top">
+    <span class="counter" id="lbCount"></span>
+    <span class="lb-title" id="lbTitle"></span>
+    <button class="heart" id="lbHeart"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.4 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.6C12 6.1 13.4 5 15.4 5c3.4 0 5.5 3.4 4.1 6.7C19.5 16.4 12 21 12 21z"/></svg><span>Like</span></button>
+    <a class="icon-btn" id="lbOpen" target="_blank" rel="noopener" title="Open full size" style="display:grid;place-items:center;text-decoration:none">&#8599;</a>
+    <button class="icon-btn" id="lbClose" title="Close (Esc)">&#10005;</button>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <button class="nav prev" id="lbPrev" title="Previous">&#8249;</button>
+    <img id="lbImg" alt="">
+    <button class="nav next" id="lbNext" title="Next">&#8250;</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="photos.js"></script>
+<script>
+(function () {
+  const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.4 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.6C12 6.1 13.4 5 15.4 5c3.4 0 5.5 3.4 4.1 6.7C19.5 16.4 12 21 12 21z"/></svg>';
+  const PHOTOS = (window.PHOTOS || []).map(p => ({ ...p, key: (p.id.match(/[0-9a-f]{8}$/) || [p.id])[0] }));
+  const byKey = new Map(PHOTOS.map(p => [p.key, p]));
+  const STORE = 'gallery-likes-v1';
+
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) {}
+  let liked = new Set(saved.filter(k => byKey.has(k)));
+  let shared = new Set();
+  let view = 'all';
+  let query = '';
+  let current = [];   // photos in current view
+  let lbIndex = -1;
+
+  const $ = id => document.getElementById(id);
+  const grid = $('grid');
+
+  // Shared picks from URL: #picks-key1-key2 (also old #picks=key1,key2)
+  function readHash() {
+    const m = location.hash.match(/^#picks[-=](.+)$/);
+    shared = new Set();
+    if (m) decodeURIComponent(m[1]).split(/[-,]/).forEach(k => byKey.has(k) && shared.add(k));
+    const has = shared.size > 0;
+    document.querySelector('[data-view="shared"]').hidden = !has;
+    $('banner').hidden = !has;
+    $('help').hidden = has;
+    if (has) {
+      $('bannerText').textContent = shared.size + ' photo' + (shared.size > 1 ? 's were' : ' was') + ' selected and sent to you.';
+      view = 'shared';
+    } else if (view === 'shared') view = 'all';
+  }
+  readHash();
+
+  function save() { try { localStorage.setItem(STORE, JSON.stringify([...liked])); } catch (e) {} }
+
+  function updateCounts() {
+    $('nAll').textContent = PHOTOS.length;
+    $('nLiked').textContent = liked.size;
+    $('nShared').textContent = shared.size;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  }
+
+  function filtered() {
+    let list = PHOTOS;
+    if (view === 'liked') list = list.filter(p => liked.has(p.key));
+    if (view === 'shared') list = list.filter(p => shared.has(p.key));
+    if (query) { const q = query.toLowerCase(); list = list.filter(p => p.title.toLowerCase().includes(q)); }
+    return list;
+  }
+
+  function render() {
+    current = filtered();
+    updateCounts();
+    grid.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    current.forEach((p, i) => {
+      const card = document.createElement('div');
+      card.className = 'card' + (liked.has(p.key) ? ' liked' : '');
+      card.dataset.key = p.key;
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.decoding = 'async';
+      img.width = 600; img.height = Math.round(600 * p.h / p.w);
+      img.alt = p.title;
+      img.onload = () => img.classList.add('loaded');
+      img.src = 'p/' + p.file;
+      const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = p.title;
+      const btn = document.createElement('button'); btn.className = 'heart'; btn.innerHTML = HEART;
+      btn.title = 'Like'; btn.setAttribute('aria-label', 'Like ' + p.title);
+      btn.onclick = e => { e.stopPropagation(); toggle(p.key, btn); };
+      card.onclick = () => openLb(i);
+      card.append(img, cap, btn);
+      frag.appendChild(card);
+    });
+    grid.appendChild(frag);
+    const empty = !current.length;
+    $('empty').hidden = !empty;
+    $('emptyText').textContent = query ? 'No photos match "' + query + '".'
+      : view === 'liked' ? 'No liked photos yet. Tap the heart on any photo.' : 'Nothing here.';
+  }
+
+  function toggle(key, btn) {
+    liked.has(key) ? liked.delete(key) : liked.add(key);
+    save();
+    if (btn) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+    if (view === 'liked' && !liked.has(key) && !$('lb').classList.contains('open')) { render(); return; }
+    const card = grid.querySelector('[data-key="' + key + '"]');
+    if (card) card.classList.toggle('liked', liked.has(key));
+    updateCounts();
+    syncLbHeart();
+  }
+
+  // Lightbox
+  function openLb(i) { lbIndex = i; $('lb').classList.add('open'); $('lb').setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden'; showLb(); }
+  function closeLb() { $('lb').classList.remove('open'); $('lb').setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; if (view === 'liked') render(); }
+  function showLb() {
+    const p = current[lbIndex]; if (!p) return;
+    const img = $('lbImg');
+    img.src = 'p/' + p.file;               // instant preview
+    const full = new Image(); full.onload = () => { if (current[lbIndex] === p) img.src = full.src; };
+    full.src = 'p/' + p.file;
+    img.alt = p.title;
+    $('lbTitle').textContent = p.title;
+    $('lbCount').textContent = (lbIndex + 1) + ' / ' + current.length;
+    $('lbOpen').href = 'p/' + p.file;
+    syncLbHeart();
+    [lbIndex - 1, lbIndex + 1].forEach(j => { const q = current[j]; if (q) new Image().src = 'p/' + q.file; });
+  }
+  function syncLbHeart() {
+    const p = current[lbIndex]; if (!p) return;
+    const on = liked.has(p.key);
+    $('lbHeart').classList.toggle('on', on);
+    $('lbHeart').querySelector('span').textContent = on ? 'Liked' : 'Like';
+  }
+  function step(d) { if (!current.length) return; lbIndex = (lbIndex + d + current.length) % current.length; showLb(); }
+
+  $('lbClose').onclick = closeLb;
+  $('lbPrev').onclick = e => { e.stopPropagation(); step(-1); };
+  $('lbNext').onclick = e => { e.stopPropagation(); step(1); };
+  $('lbHeart').onclick = () => { const p = current[lbIndex]; if (p) toggle(p.key, $('lbHeart')); };
+  $('lbStage').onclick = e => { if (e.target.id === 'lbStage') closeLb(); };
+  $('lbImg').ondblclick = () => { const p = current[lbIndex]; if (p && !liked.has(p.key)) toggle(p.key, $('lbHeart')); };
+  document.addEventListener('keydown', e => {
+    if (!$('lb').classList.contains('open')) return;
+    if (e.key === 'Escape') closeLb();
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key.toLowerCase() === 'l') $('lbHeart').click();
+  });
+  // swipe on phones
+  let sx = null;
+  $('lbStage').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  $('lbStage').addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); sx = null; });
+
+  // Tabs, search
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => { view = t.dataset.view; render(); window.scrollTo({ top: 0 }); });
+  let st; $('search').oninput = e => { clearTimeout(st); st = setTimeout(() => { query = e.target.value.trim(); render(); }, 150); };
+
+  // Sharing
+  function baseUrl() { return (window.GALLERY_URL || location.href).split('#')[0]; }
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg); return true; }
+    catch (e) { toast('Select the text and copy it'); return false; }
+  }
+  $('shareBtn').onclick = () => {
+    if (!liked.size) { toast('Tap the heart on some photos first'); return; }
+    const link = baseUrl() + '#picks-' + [...liked].join('-');
+    $('dlgText').textContent = 'You picked ' + liked.size + ' photo' + (liked.size > 1 ? 's' : '') + '. Copy this link and send it back, or send it on WhatsApp.';
+    $('dlgLink').value = link;
+    $('dlgWa').href = 'https://wa.me/?text=' + encodeURIComponent('My selected photos (' + liked.size + '): ' + link);
+    $('dlg').hidden = false;
+    $('dlgCopy').focus();
+  };
+  $('dlgCopy').onclick = async () => { if (!await copy($('dlgLink').value, 'Link copied')) $('dlgLink').select(); };
+  $('dlgLink').onfocus = e => e.target.select();
+  $('dlgClose').onclick = () => { $('dlg').hidden = true; };
+  $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
+  $('importBtn').onclick = () => { shared.forEach(k => liked.add(k)); save(); render(); toast('Added to your likes'); };
+  $('namesBtn').onclick = () => {
+    const names = PHOTOS.filter(p => shared.has(p.key)).map(p => p.title + '  (' + p.key + ')').join('\n');
+    copy(names, shared.size + ' file names copied');
+  };
+  window.addEventListener('hashchange', () => { readHash(); render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
